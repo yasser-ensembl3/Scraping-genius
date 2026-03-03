@@ -1,0 +1,245 @@
+{
+  "name": "Scraping genius.com",
+  "nodes": [
+    {
+      "parameters": {
+        "command": "=node /Users/mac/mon-projet-puppeteer/scraping_genius.js \"{{ $json.Artist }} {{ $json.Titre }}\""
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1832f563-9fde-40f6-abb1-a3faf1f174e0",
+      "name": "Execute Command"
+    },
+    {
+      "parameters": {
+        "command": "=node /Users/mac/mon-projet-puppeteer/scrape-single-page.js {{ $json.stdout }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        464,
+        0
+      ],
+      "id": "b995450c-b8f4-4a38-9d92-e469a88f55a9",
+      "name": "Execute Command1"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "stdout",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "=Lyrics",
+              "cssSelector": "[data-lyrics-container=\"true\"]",
+              "returnArray": true
+            },
+            {
+              "key": "Titre",
+              "cssSelector": "[class*=\"SongHeader-desktop__HiddenMask-\"]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        0
+      ],
+      "id": "cbad9cf8-fff5-42c1-95d6-27e61b6f2c1a",
+      "name": "HTML1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer les données depuis l'input\nconst data = $input.all()[0].json;\nconst url = Object.keys(data)[0];\nconst sections = data[url];\n\n// Fonction pour nettoyer le texte des paroles\nfunction cleanLyrics(text) {\n  // Vérifier que text est une chaîne\n  if (!text || typeof text !== 'string' || text.trim() === '') return '';\n  \n  return text\n    // Supprimer le texte descriptif du début (jusqu'à \"Read More\")\n    .replace(/^.*?Read More\\s*/s, '')\n    // Supprimer les liens/références internes\n    .replace(/\\[\\/\\d+\\/[^\\]]+\\]/g, '')\n    // Supprimer les sections de navigation/menu\n    .replace(/\\d+ Contributors.*?LYRICS\\n/s, '')\n    // Supprimer les liens vers les traductions\n    .replace(/Translations\\n.*?LYRICS\\n/s, '')\n    // Supprimer les espaces multiples et sauts de ligne excessifs\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .replace(/[ \\t]+/g, ' ')\n    .trim();\n}\n\n// Traiter chaque section et garder seulement celles avec des paroles\nconst lyricsOnly = sections\n  .filter(section => section && typeof section === 'string') // Filtrer seulement les chaînes\n  .map(section => cleanLyrics(section))\n  .filter(section => {\n    // Garder seulement les sections qui contiennent des structures de paroles\n    return section && \n           section.length > 0 &&\n           (section.includes('[Verse') || \n            section.includes('[Chorus') || \n            section.includes('[Pre-Chorus') || \n            section.includes('[Post-Chorus') || \n            section.includes('[Bridge') || \n            section.includes('[Outro') ||\n            section.includes('[Intro'));\n  });\n\n// Combiner toutes les sections de paroles\nconst fullLyrics = lyricsOnly.join('\\n\\n');\n\nreturn [{\n  json: {\n    url: url,\n    lyrics: fullLyrics,\n    sectionsCount: lyricsOnly.length,\n    hasLyrics: fullLyrics.length > 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        0
+      ],
+      "id": "82a4b485-b757-4f72-8219-dafdacc03c4f",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1jcj9vjMUILccKTzixZuLwglEAEtXEB6J759BovpwtRE",
+          "mode": "list",
+          "cachedResultName": "Genius",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jcj9vjMUILccKTzixZuLwglEAEtXEB6J759BovpwtRE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1jcj9vjMUILccKTzixZuLwglEAEtXEB6J759BovpwtRE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Titre": "={{ $('HTML1').item.json.Titre }}",
+            "Lyrics": "={{ $json.lyrics }}",
+            "url": "={{ $('Execute Command').item.json.stdout }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Titre",
+              "displayName": "Titre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lyrics",
+              "displayName": "Lyrics",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "103d47c6-2f0b-4ae8-ad83-dd875522302b",
+      "name": "Genius",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "l2Gpa5WQj7pqsVZF",
+          "name": "yasser@ensembl3.xyz"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Titre",
+        "formDescription": "Titre de la chanson à rechercher",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Titre",
+              "placeholder": "Titre de la chanson",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Artist",
+              "placeholder": "Artist"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3c949e30-aa5f-4f0e-9add-04657d6ebf70",
+      "name": "On form submission",
+      "webhookId": "5bac98d3-187d-41fd-8e1f-4afb6615a512"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Execute Command": {
+      "main": [
+        [
+          {
+            "node": "Execute Command1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Command1": {
+      "main": [
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML1": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Genius",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Execute Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "65f47622-9ba8-4f5e-ac1f-e45f98b647ff",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "be9652f5146998cf8c54e1310e4e0f2f6fc23fd19c8a6411f1a858717a223af0"
+  },
+  "id": "7HVc0UNfSmDacTQI",
+  "tags": []
+}
